@@ -1,3 +1,9 @@
+// Ember Tide — Duel of the Three Shrines: a card battler against the Shrine Warden, built for
+// make.fun's best-card-game bounty. The whole game is game/index.html (inline CSS and JS, no
+// network, no build step); screenshots/ holds title, duel, victory and defeat renders taken
+// from the game's own ?shot= modes. This entrypoint hands game/ and screenshots/ to the grader
+// and writes the dossier, exactly as the starter below describes.
+//
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
@@ -175,3 +181,7 @@ function refusalReport(dir: string, root: 'game' | 'app', caps: DossierCaps, err
     `(buildDossier stopped at the first it met: ${err.message})`,
   ].join('\n');
 }
+
+// Ember Tide sign-off: the shrines are handed in; may the affinities favour the bold.
+console.log('Ember Tide: game and screenshots handed in.');
+
