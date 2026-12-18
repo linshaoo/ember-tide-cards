@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Tide — Duel of the Three Shrines</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ember: #ff7a3c; --tide: #38b6d9; --grove: #58c472; --storm: #b78cff;
+    --ink: #f4ead8; --dim: #b9a888; --panel: rgba(24, 18, 38, .82);
+  }
+  body {
+    font-family: Georgia, 'Times New Roman', serif; color: var(--ink); min-height: 100vh;
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(255,122,60,.35), transparent 60%),
+      radial-gradient(900px 560px at 88% 110%, rgba(56,182,217,.32), transparent 60%),
+      radial-gradient(600px 400px at 50% 45%, rgba(88,196,114,.14), transparent 65%),
+      linear-gradient(160deg, #171126, #0d1b2e 55%, #101828);
+    overflow-x: hidden;
+  }
+  #app { max-width: 1180px; margin: 0 auto; padding: 14px 18px 20px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  h1 { font-size: 30px; letter-spacing: 3px; font-variant: small-caps; }
+  h1 .e { color: var(--ember); } h1 .t { color: var(--tide); }
+  .sub { color: var(--dim); font-style: italic; font-size: 14px; }
+  .hud { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .pill { background: var(--panel); border: 1px solid rgba(244,234,216,.25); border-radius: 999px;
+    padding: 6px 14px; font-size: 15px; }
+  .pill b { font-size: 18px; }
+  .life-you b { color: #7fe0a8; } .life-foe b { color: #ff9a8a; }
+  .bar { width: 110px; height: 8px; background: rgba(255,255,255,.14); border-radius: 99px;
+    display: inline-block; vertical-align: middle; margin-left: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 99px; transition: width .6s; }
+  #foeBar { background: linear-gradient(90deg,#ff5f4a,#ffb03c); }
+  #youBar { background: linear-gradient(90deg,#38d97e,#a8e063); }
+  #foeRow { display: flex; align-items: center; gap: 14px; margin: 12px 0 4px; }
+  .who { font-variant: small-caps; letter-spacing: 2px; color: var(--dim); min-width: 150px; }
+  .who b { color: var(--ink); font-size: 19px; }
+  #foeHand { display: flex; gap: 6px; }
+  .back { width: 44px; height: 62px; border-radius: 7px; border: 2px solid rgba(244,234,216,.5);
+    background: repeating-linear-gradient(45deg,#3a2560 0 6px,#2a1a4a 6px 12px);
+    display: grid; place-items: center; font-size: 20px; color: var(--storm);
+    box-shadow: 0 4px 10px rgba(0,0,0,.45); }
+  #shrines { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 10px 0; }
+  .shrine { background: var(--panel); border: 1px solid rgba(244,234,216,.22); border-radius: 16px;
+    padding: 12px 14px 14px; min-height: 252px; position: relative; transition: border-color .2s, box-shadow .2s; }
+  .shrine.targetable { cursor: pointer; border-color: var(--ember); box-shadow: 0 0 0 2px rgba(255,122,60,.45), 0 10px 26px rgba(0,0,0,.4); }
+  .shrine.targetable:hover { box-shadow: 0 0 0 3px rgba(255,122,60,.8), 0 12px 30px rgba(0,0,0,.5); }
+  .shrine.won-you { border-color: #58c472; } .shrine.won-foe { border-color: #ff5f4a; }
+  .shrine h2 { font-size: 19px; font-variant: small-caps; letter-spacing: 1.5px; display: flex; justify-content: space-between; }
+  .aff { font-size: 13px; padding: 2px 10px; border-radius: 999px; border: 1px solid currentColor; }
+  .side { min-height: 74px; margin-top: 8px; }
+  .side .tag { font-size: 12px; letter-spacing: 2px; color: var(--dim); text-transform: uppercase;
+    display: flex; justify-content: space-between; }
+  .side .total { font-size: 17px; color: var(--ink); }
+  .played { display: flex; gap: 6px; margin-top: 5px; flex-wrap: wrap; min-height: 56px; }
+  .mini { width: 58px; height: 56px; border-radius: 8px; padding: 4px 6px; font-size: 11px; line-height: 1.15;
+    border: 1.5px solid; background: linear-gradient(165deg, rgba(255,255,255,.16), rgba(0,0,0,.35));
+    animation: drop .35s ease; }
+  .mini .pw { font-size: 19px; font-weight: bold; }
+  @keyframes drop { from { transform: translateY(-14px) scale(.85); opacity: 0; } }
+  .vs { text-align: center; color: var(--dim); font-style: italic; margin: 2px 0; }
+  #mid { display: flex; gap: 14px; align-items: stretch; margin: 6px 0 2px; }
+  #log { flex: 1; background: rgba(10,8,20,.55); border: 1px solid rgba(244,234,216,.16);
+    border-radius: 12px; padding: 9px 14px; font-size: 15px; min-height: 62px; }
+  #log .old { color: var(--dim); font-size: 13.5px; }
+  .controls { display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+  button { font-family: inherit; font-size: 16px; font-variant: small-caps; letter-spacing: 1.5px;
+    color: var(--ink); background: linear-gradient(180deg,#4a3568,#33234e); border: 1px solid rgba(244,234,216,.4);
+    border-radius: 10px; padding: 9px 22px; cursor: pointer; }
+  button:hover:not(:disabled) { filter: brightness(1.25); }
+  button:disabled { opacity: .38; cursor: default; }
+  #passBtn { background: linear-gradient(180deg,#b4531f,#7e3512); }
+  #handWrap { margin-top: 8px; }
+  #handHead { display: flex; justify-content: space-between; align-items: center; }
+  #energy { font-size: 17px; letter-spacing: 2px; }
+  #energy .orb { color: #ffd23c; text-shadow: 0 0 8px rgba(255,210,60,.8); }
+  #energy .spent { color: rgba(255,255,255,.22); text-shadow: none; }
+  #hand { display: flex; gap: 14px; justify-content: center; margin-top: 8px; flex-wrap: wrap; }
+  .card { width: 152px; height: 212px; border-radius: 14px; padding: 10px 12px; position: relative;
+    border: 2.5px solid; cursor: pointer; user-select: none; color: #fff8ec;
+    background: linear-gradient(170deg, rgba(255,255,255,.20), rgba(0,0,0,.42) 70%), var(--bg, #333);
+    box-shadow: 0 10px 22px rgba(0,0,0,.5); transition: transform .16s, box-shadow .16s; }
+  .card:hover { transform: translateY(-8px); }
+  .card.selected { transform: translateY(-16px) scale(1.04); box-shadow: 0 0 0 3px #ffd23c, 0 18px 34px rgba(0,0,0,.6); }
+  .card.unaffordable { filter: grayscale(.75) brightness(.62); cursor: not-allowed; }
+  .card .cost { position: absolute; top: -10px; left: -10px; width: 34px; height: 34px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffe98a, #e8a812); color: #4a2c00; font-weight: bold;
+    display: grid; place-items: center; font-size: 18px; border: 2px solid #fff3c4; }
+  .card .glyph { font-size: 52px; text-align: center; margin: 8px 0 2px; text-shadow: 0 4px 14px rgba(0,0,0,.55); }
+  .card .name { text-align: center; font-variant: small-caps; letter-spacing: 1px; font-size: 17px; min-height: 42px; }
+  .card .suit { text-align: center; font-size: 12.5px; letter-spacing: 2.5px; text-transform: uppercase; opacity: .9; }
+  .card .text { font-size: 13px; text-align: center; margin-top: 6px; line-height: 1.3; min-height: 34px; }
+  .card .power { position: absolute; bottom: 8px; right: 12px; font-size: 26px; font-weight: bold; }
+  .card .key { position: absolute; bottom: 10px; left: 12px; font-size: 12px; opacity: .75; }
+  .overlay { position: fixed; inset: 0; background: rgba(8,6,18,.78); display: grid; place-items: center; z-index: 9; }
+  .overlay[hidden] { display: none; }
+  .sheet { max-width: 640px; width: calc(100% - 40px); background: linear-gradient(165deg,#241741,#12233a);
+    border: 1.5px solid rgba(244,234,216,.45); border-radius: 20px; padding: 34px 40px; text-align: center;
+    box-shadow: 0 30px 80px rgba(0,0,0,.7); }
+  .sheet h2 { font-size: 44px; font-variant: small-caps; letter-spacing: 4px; margin-bottom: 6px; }
+  .sheet p { line-height: 1.55; font-size: 16.5px; margin: 10px 0; color: #e8dcc2; }
+  .sheet .rules { text-align: left; margin: 14px auto; max-width: 500px; font-size: 15.5px; line-height: 1.6; }
+  .sheet button { font-size: 20px; padding: 12px 38px; margin-top: 12px;
+    background: linear-gradient(180deg,#c75b21,#8a3a10); }
+  .legend { display: flex; gap: 16px; justify-content: center; font-size: 15px; margin-top: 8px; flex-wrap: wrap; }
+  footer { text-align: center; color: var(--dim); font-size: 13px; margin-top: 14px; font-style: italic; }
+  .float { position: fixed; font-size: 30px; font-weight: bold; pointer-events: none; z-index: 8;
+    animation: rise 1.3s ease forwards; text-shadow: 0 2px 10px rgba(0,0,0,.7); }
+  @keyframes rise { to { transform: translateY(-64px); opacity: 0; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <h1><span class="e">Ember</span> <span class="t">Tide</span></h1>
+      <div class="sub">Duel of the three shrines</div>
+    </div>
+    <div class="hud">
+      <span class="pill" id="roundPill">Round <b>1</b> / 7</span>
+      <span class="pill life-foe">Warden <b id="foeLife">24</b><span class="bar"><i id="foeBar" style="width:100%"></i></span></span>
+      <span class="pill life-you">You <b id="youLife">24</b><span class="bar"><i id="youBar" style="width:100%"></i></span></span>
+    </div>
+  </header>
+  <div id="foeRow">
+    <div class="who"><b>The Shrine Warden</b><br><span id="foeInfo">deck 18 · energy 3</span></div>
+    <div id="foeHand"></div>
+  </div>
+  <section id="shrines"></section>
+  <div id="mid">
+    <div id="log"></div>
+    <div class="controls">
+      <button id="passBtn">Pass ⏎</button>
+      <button id="soundBtn">Sound: on</button>
+    </div>
+  </div>
+  <section id="handWrap">
+    <div id="handHead">
+      <div class="who"><b>Your hand</b> <span id="deckInfo"></span></div>
+      <div id="energy"></div>
+    </div>
+    <div id="hand"></div>
+  </section>
+  <footer>Click a card, then a shrine — or keys 1–6 then Q / W / E · Space passes · matching a shrine's element grants +2 power</footer>
+</div>
+<div class="overlay" id="titleOverlay">
+  <div class="sheet">
+    <h2><span style="color:var(--ember)">Ember</span> <span style="color:var(--tide)">Tide</span></h2>
+    <p>Three shrines. One warden. Seven rounds to break her guard — or be swept away.</p>
+    <div class="rules">
+      ◆ Play cards onto shrines, spending energy. You and the Warden alternate; pass when you are done.<br>
+      ◆ When both pass, each shrine compares power. The loser takes damage equal to the margin (max 6).<br>
+      ◆ A card matching its shrine's element gains <b>+2 power</b>. Affinities rotate every round.<br>
+      ◆ Reduce the Warden from 24 life to 0 — or lead on life after round 7.
+    </div>
+    <div class="legend">
+      <span style="color:var(--ember)">🔥 Ember</span><span style="color:var(--tide)">🌊 Tide</span>
+      <span style="color:var(--grove)">🌿 Grove</span><span style="color:var(--storm)">⚡ Storm</span>
+    </div>
+    <button id="startBtn">Begin the duel</button>
+  </div>
+</div>
+<div class="overlay" id="endOverlay" hidden>
+  <div class="sheet">
+    <h2 id="endTitle">Victory</h2>
+    <p id="endText"></p>
+    <button id="againBtn">Duel again</button>
+  </div>
+</div>
+<script>
+'use strict';
+const SUITS = {
+  ember: { glyph: '🔥', color: '#ff7a3c', bg: '#7a2d10', label: 'Ember' },
+  tide:  { glyph: '🌊', color: '#38b6d9', bg: '#0f4a63', label: 'Tide' },
+  grove: { glyph: '🌿', color: '#58c472', bg: '#1d5c30', label: 'Grove' },
+  storm: { glyph: '⚡', color: '#b78cff', bg: '#452a7a', label: 'Storm' },
+};
+const SUIT_ORDER = ['ember', 'tide', 'grove', 'storm'];
+const SHRINES = [
+  { name: 'Shrine of Cinders', base: 'ember' },
+  { name: 'Shrine of Currents', base: 'tide' },
+  { name: 'Shrine of Thorns', base: 'grove' },
+];
+const POOL = [
+  ['Cinder Imp','ember',1,2,''], ['Ember Hound','ember',2,4,''], ['Flame Oracle','ember',3,5,'draw:Draw a card.'],
+  ['Magma Golem','ember',4,7,''], ['Phoenix Herald','ember',5,8,'pierce:Deal 2 damage at once.'],
+  ['Pyre Dancer','ember',2,3,'surge:+3 power if you trail on life.'], ['Ash Wraith','ember',3,6,''],
+  ['Tide Sprite','tide',1,2,''], ['Reef Guardian','tide',2,4,'ward:Heal 2 life.'],
+  ['Mist Cartographer','tide',2,3,'draw:Draw a card.'], ['Leviathan Pup','tide',4,7,''],
+  ['Moonlit Siren','tide',3,5,'pierce:Deal 2 damage at once.'], ['Harbour Bell','tide',1,3,''],
+  ['Deep Current','tide',5,9,''],
+  ['Sprout Cub','grove',1,2,'ward:Heal 2 life.'], ['Thorn Stag','grove',3,5,''],
+  ['Elder Treant','grove',5,9,'ward:Heal 2 life.'], ['Pollen Pixie','grove',1,3,''],
+  ['Bramble Knight','grove',3,6,''], ['Seed Singer','grove',2,3,'draw:Draw a card.'],
+  ['Moss Colossus','grove',4,7,''],
+  ['Static Fox','storm',1,3,''], ['Gale Archer','storm',2,4,'pierce:Deal 2 damage at once.'],
+  ['Thunder Roc','storm',4,8,''], ['Cloud Shepherd','storm',2,3,'draw:Draw a card.'],
+  ['Tempest Djinn','storm',5,8,'surge:+3 power if you trail on life.'], ['Spark Duelist','storm',3,6,''],
+  ['Rain Caller','storm',3,5,'ward:Heal 2 life.'],
+];
+
+const params = new URLSearchParams(location.search);
+let seed = Number(params.get('seed') || 7) >>> 0;
+function rng() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function makeDeck() {
+  const cards = [];
+  for (const [name, suit, cost, power, fx] of POOL) {
+    const [kind, text] = fx ? fx.split(/:(.*)/s).slice(0, 2) : ['', ''];
+    cards.push({ name, suit, cost, power, kind, text });
+  }
+  return shuffle(cards).slice(0, 24);
+}
+let S = null;
+let soundOn = true, audioCtx = null;
+function beep(freq, dur, type) {
+  if (!soundOn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, audioCtx.currentTime + dur);
+    o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) { /* audio is decoration */ }
+}
+function newGame() {
+  S = {
+    round: 1, youLife: 24, foeLife: 24, selected: -1, busy: false, over: false,
+    youDeck: makeDeck(), foeDeck: makeDeck(), youHand: [], foeHand: [],
+    shrines: SHRINES.map(s => ({ ...s, you: [], foe: [], result: '' })),
+    youEnergy: 0, foeEnergy: 0, youMax: 0, foeMax: 0,
+    youPassed: false, foePassed: false, log: [],
+  };
+  for (let i = 0; i < 5; i++) { draw('you'); draw('foe'); }
+  startRound();
+}
+function draw(who) {
+  const deck = who === 'you' ? S.youDeck : S.foeDeck;
+  const hand = who === 'you' ? S.youHand : S.foeHand;
+  if (deck.length && hand.length < 7) hand.push(deck.pop());
+}
+function affinity(i) {
+  const base = SUIT_ORDER.indexOf(SHRINES[i].base);
+  return SUIT_ORDER[(base + S.round - 1) % 4];
+}
+function cardPower(card, shrineIdx, who) {
+  let p = card.power;
+  if (card.suit === affinity(shrineIdx)) p += 2;
+  if (card.kind === 'surge') {
+    const mine = who === 'you' ? S.youLife : S.foeLife;
+    const theirs = who === 'you' ? S.foeLife : S.youLife;
+    if (mine < theirs) p += 3;
+  }
+  return p;
+}
+function sideTotal(shrineIdx, who) {
+  return S.shrines[shrineIdx][who].reduce((sum, c) => sum + cardPower(c, shrineIdx, who), 0);
+}
+function say(msg) { S.log.unshift(msg); S.log = S.log.slice(0, 3); }
+function startRound() {
+  const energy = Math.min(3 + S.round, 9);
+  S.youEnergy = S.youMax = energy;
+  S.foeEnergy = S.foeMax = energy;
+  S.youPassed = S.foePassed = false;
+  S.selected = -1;
+  for (const sh of S.shrines) { sh.you = []; sh.foe = []; sh.result = ''; }
+  say('Round ' + S.round + ' — affinities have shifted. Your move.');
+  render();
+}
+function applyFx(card, who) {
+  if (card.kind === 'draw') { draw(who); say((who === 'you' ? 'You draw' : 'The Warden draws') + ' a card.'); }
+  if (card.kind === 'ward') {
+    if (who === 'you') S.youLife = Math.min(24, S.youLife + 2); else S.foeLife = Math.min(24, S.foeLife + 2);
+    say((who === 'you' ? 'You mend' : 'The Warden mends') + ' 2 life.');
+  }
+  if (card.kind === 'pierce') {
+    if (who === 'you') S.foeLife -= 2; else S.youLife -= 2;
+    say(card.name + ' strikes for 2 at once!');
+  }
+}
+function playCard(who, handIdx, shrineIdx) {
+  const hand = who === 'you' ? S.youHand : S.foeHand;
+  const card = hand[handIdx];
+  if (!card) return false;
+  if (who === 'you' && card.cost > S.youEnergy) return false;
+  if (who === 'foe' && card.cost > S.foeEnergy) return false;
+  if (S.shrines[shrineIdx][who].length >= 3) return false;
+  hand.splice(handIdx, 1);
+  if (who === 'you') S.youEnergy -= card.cost; else S.foeEnergy -= card.cost;
+  S.shrines[shrineIdx][who].push(card);
+  say((who === 'you' ? 'You play ' : 'Warden plays ') + card.name + ' on ' + SHRINES[shrineIdx].name + '.');
+  beep(who === 'you' ? 520 : 330, .18, 'triangle');
+  applyFx(card, who);
+  if (who === 'you') S.selected = -1;
+  render();
+  return checkEnd();
+}
+function pass(who) {
+  if (who === 'you') S.youPassed = true; else S.foePassed = true;
+  say(who === 'you' ? 'You pass.' : 'The Warden passes.');
+  render();
+}
+function resolveRound() {
+  S.busy = true;
+  let youDmg = 0, foeDmg = 0;
+  S.shrines.forEach((sh, i) => {
+    const y = sideTotal(i, 'you'), f = sideTotal(i, 'foe');
+    if (y > f) { foeDmg += Math.min(6, y - f); sh.result = 'won-you'; }
+    else if (f > y) { youDmg += Math.min(6, f - y); sh.result = 'won-foe'; }
+  });
+  S.foeLife -= foeDmg; S.youLife -= youDmg;
+  say('Shrines resolve: Warden takes ' + foeDmg + ', you take ' + youDmg + '.');
+  beep(196, .5, 'sawtooth');
+  render();
+  setTimeout(() => {
+    S.busy = false;
+    if (checkEnd()) return;
+    if (S.round >= 7) return finish(S.youLife > S.foeLife, 'Seven rounds spent: ' + S.youLife + ' life to ' + S.foeLife + '.');
+    S.round++;
+    draw('you'); draw('you'); draw('foe'); draw('foe');
+    startRound();
+  }, 1500);
+}
+function checkEnd() {
+  if (S.foeLife <= 0 && S.youLife > 0) { finish(true, 'The Warden kneels. The shrines burn and flow in your name.'); return true; }
+  if (S.youLife <= 0) { finish(false, 'The tide closes over you. The Warden keeps her shrines.'); return true; }
+  return false;
+}
+function finish(won, text) {
+  S.over = true;
+  document.getElementById('endTitle').textContent = won ? '🏆 Victory' : '🌊 Defeat';
+  document.getElementById('endTitle').style.color = won ? '#7fe0a8' : '#ff9a8a';
+  document.getElementById('endText').textContent = text +
+    ' Final life — you ' + Math.max(0, S.youLife) + ', Warden ' + Math.max(0, S.foeLife) + ', round ' + S.round + '.';
+  document.getElementById('endOverlay').hidden = false;
+  beep(won ? 784 : 164, .7, 'triangle');
+  render();
+}
+function aiMove() {
+  if (S.over || S.foePassed) return afterAi();
+  let best = null;
+  S.foeHand.forEach((card, hi) => {
+    if (card.cost > S.foeEnergy) return;
+    for (let si = 0; si < 3; si++) {
+      if (S.shrines[si].foe.length >= 3) continue;
+      const gain = cardPower(card, si, 'foe');
+      const swing = sideTotal(si, 'you') - sideTotal(si, 'foe');
+      let score = gain * 2 - card.cost + (swing > 0 && swing <= gain ? 6 : 0) + (card.kind ? 2 : 0);
+      if (sideTotal(si, 'foe') - sideTotal(si, 'you') >= 6) score -= 8;
+      if (!best || score > best.score) best = { hi, si, score };
+    }
+  });
+  const shouldPass = !best || (S.youPassed && S.shrines.every((sh, i) => sideTotal(i, 'foe') >= sideTotal(i, 'you')));
+  if (shouldPass) { pass('foe'); return afterAi(); }
+  if (playCard('foe', best.hi, best.si)) return;
+  afterAi();
+}
+function afterAi() {
+  S.busy = false;
+  render();
+  if (S.youPassed && S.foePassed && !S.over) resolveRound();
+}
+function playerActed() {
+  render();
+  if (S.over) return;
+  if (S.youPassed && S.foePassed) return resolveRound();
+  if (!S.foePassed) {
+    S.busy = true; render();
+    setTimeout(aiMove, 650);
+  } else if (!S.youPassed) {
+    say('The Warden has passed — the shrines are yours to finish.');
+    render();
+  }
+}
+
+const $ = id => document.getElementById(id);
+function miniHtml(card, si, who) {
+  const s = SUITS[card.suit];
+  return '<div class="mini" style="border-color:' + s.color + '" title="' + card.name + '">' +
+    '<span class="pw" style="color:' + s.color + '">' + cardPower(card, si, who) + '</span> ' + s.glyph +
+    '<br>' + card.name + '</div>';
+}
+function render() {
+  if (!S) return;
+  $('roundPill').innerHTML = 'Round <b>' + S.round + '</b> / 7';
+  $('foeLife').textContent = Math.max(0, S.foeLife);
+  $('youLife').textContent = Math.max(0, S.youLife);
+  $('foeBar').style.width = Math.max(0, S.foeLife / 24 * 100) + '%';
+  $('youBar').style.width = Math.max(0, S.youLife / 24 * 100) + '%';
+  $('foeInfo').textContent = 'deck ' + S.foeDeck.length + ' · energy ' + S.foeEnergy + (S.foePassed ? ' · passed' : '');
+  $('foeHand').innerHTML = S.foeHand.map(() => '<div class="back">✦</div>').join('');
+  $('deckInfo').textContent = '· deck ' + S.youDeck.length + (S.youPassed ? ' · passed' : '');
+  let orbs = 'Energy ';
+  for (let i = 0; i < S.youMax; i++) orbs += '<span class="' + (i < S.youEnergy ? 'orb' : 'spent') + '">●</span>';
+  $('energy').innerHTML = orbs + ' ' + S.youEnergy + '/' + S.youMax;
+  $('shrines').innerHTML = S.shrines.map((sh, i) => {
+    const aff = SUITS[affinity(i)];
+    const targetable = S.selected >= 0 && !S.busy && !S.over && sh.you.length < 3;
+    return '<div class="shrine ' + sh.result + (targetable ? ' targetable' : '') + '" data-shrine="' + i + '">' +
+      '<h2>' + sh.name + '<span class="aff" style="color:' + aff.color + '">' + aff.glyph + ' ' + aff.label + ' +2</span></h2>' +
+      '<div class="side"><div class="tag"><span>Warden</span><span class="total">' + sideTotal(i, 'foe') + '</span></div>' +
+      '<div class="played">' + sh.foe.map(c => miniHtml(c, i, 'foe')).join('') + '</div></div>' +
+      '<div class="vs">— ' + ['Q', 'W', 'E'][i] + ' —</div>' +
+      '<div class="side"><div class="tag"><span>You</span><span class="total">' + sideTotal(i, 'you') + '</span></div>' +
+      '<div class="played">' + sh.you.map(c => miniHtml(c, i, 'you')).join('') + '</div></div></div>';
+  }).join('');
+  document.querySelectorAll('.shrine').forEach(el => {
+    el.addEventListener('click', () => chooseShrine(Number(el.dataset.shrine)));
+  });
+  $('hand').innerHTML = S.youHand.map((card, i) => {
+    const s = SUITS[card.suit];
+    const afford = card.cost <= S.youEnergy && !S.youPassed;
+    return '<div class="card' + (i === S.selected ? ' selected' : '') + (afford ? '' : ' unaffordable') +
+      '" data-card="' + i + '" style="border-color:' + s.color + ';--bg:' + s.bg + '">' +
+      '<div class="cost">' + card.cost + '</div><div class="glyph">' + s.glyph + '</div>' +
+      '<div class="name">' + card.name + '</div><div class="suit" style="color:' + s.color + '">' + s.label + '</div>' +
+      '<div class="text">' + (card.text || '&nbsp;') + '</div>' +
+      '<div class="key">key ' + (i + 1) + '</div><div class="power">⚔ ' + card.power + '</div></div>';
+  }).join('');
+  document.querySelectorAll('.card').forEach(el => {
+    el.addEventListener('click', () => chooseCard(Number(el.dataset.card)));
+  });
+  $('log').innerHTML = S.log.map((m, i) => '<div class="' + (i ? 'old' : '') + '">' + m + '</div>').join('');
+  $('passBtn').disabled = S.busy || S.over || S.youPassed;
+  $('soundBtn').textContent = 'Sound: ' + (soundOn ? 'on' : 'off');
+}
+function chooseCard(i) {
+  if (!S || S.busy || S.over || S.youPassed) return;
+  if (S.youHand[i].cost > S.youEnergy) { say('Not enough energy for ' + S.youHand[i].name + '.'); beep(140, .2, 'square'); render(); return; }
+  S.selected = S.selected === i ? -1 : i;
+  beep(660, .08);
+  render();
+}
+function chooseShrine(i) {
+  if (!S || S.selected < 0 || S.busy || S.over) return;
+  if (S.shrines[i].you.length >= 3) { say('That shrine is full.'); render(); return; }
+  if (!playCard('you', S.selected, i)) playerActed();
+}
+function playerPass() {
+  if (!S || S.busy || S.over || S.youPassed) return;
+  S.selected = -1;
+  pass('you');
+  playerActed();
+}
+$('passBtn').addEventListener('click', playerPass);
+$('soundBtn').addEventListener('click', () => { soundOn = !soundOn; render(); });
+$('startBtn').addEventListener('click', () => { $('titleOverlay').hidden = true; beep(523, .25, 'triangle'); });
+$('againBtn').addEventListener('click', () => { $('endOverlay').hidden = true; newGame(); });
+document.addEventListener('keydown', e => {
+  if (!$('titleOverlay').hidden) { if (e.key === 'Enter' || e.key === ' ') $('startBtn').click(); return; }
+  if (e.key >= '1' && e.key <= '7') chooseCard(Number(e.key) - 1);
+  else if (e.key === 'q' || e.key === 'Q') chooseShrine(0);
+  else if (e.key === 'w' || e.key === 'W') chooseShrine(1);
+  else if (e.key === 'e' || e.key === 'E') chooseShrine(2);
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); playerPass(); }
+  else if (e.key === 'm' || e.key === 'M') { soundOn = !soundOn; render(); }
+  else if (e.key === 'r' || e.key === 'R') { $('endOverlay').hidden = true; newGame(); }
+});
+function shotCard(name) {
+  const row = POOL.find(r => r[0] === name);
+  const [kind, text] = row[4] ? row[4].split(/:(.*)/s).slice(0, 2) : ['', ''];
+  return { name: row[0], suit: row[1], cost: row[2], power: row[3], kind, text };
+}
+function shotSetup(mode) {
+  newGame();
+  if (mode === 'start') return;
+  $('titleOverlay').hidden = true;
+  if (mode === 'play') {
+    S.round = 3; S.youLife = 17; S.foeLife = 13;
+    S.youEnergy = S.youMax = 6; S.foeEnergy = 2; S.foeMax = 6;
+    const find = (pool, name) => shotCard(name);
+    S.shrines[0].you.push(find(S.youDeck, 'Ember Hound'), find(S.youDeck, 'Pyre Dancer'));
+    S.shrines[0].foe.push(find(S.foeDeck, 'Bramble Knight'));
+    S.shrines[1].you.push(find(S.youDeck, 'Leviathan Pup'));
+    S.shrines[1].foe.push(find(S.foeDeck, 'Moonlit Siren'), find(S.foeDeck, 'Tide Sprite'));
+    S.shrines[2].you.push(find(S.youDeck, 'Thorn Stag'));
+    S.shrines[2].foe.push(find(S.foeDeck, 'Thunder Roc'));
+    S.youHand = ['Phoenix Herald', 'Reef Guardian', 'Spark Duelist', 'Seed Singer', 'Cinder Imp']
+      .map(n => find(S.youDeck, n)).filter(Boolean);
+    S.selected = 0;
+    say('Round 3 — the Phoenix Herald waits. Choose its shrine.');
+    render();
+  } else if (mode === 'win' || mode === 'loss') {
+    S.round = 6;
+    if (mode === 'win') { S.youLife = 11; S.foeLife = 0; } else { S.youLife = 0; S.foeLife = 9; }
+    const find = (pool, name) => shotCard(name);
+    S.shrines[0].you.push(find(S.youDeck, 'Magma Golem'));
+    S.shrines[1].you.push(find(S.youDeck, 'Deep Current'));
+    S.shrines[1].foe.push(find(S.foeDeck, 'Harbour Bell'));
+    S.shrines[2].foe.push(find(S.foeDeck, 'Elder Treant'));
+    render();
+    finish(mode === 'win', mode === 'win'
+      ? 'The Warden kneels. The shrines burn and flow in your name.'
+      : 'The tide closes over you. The Warden keeps her shrines.');
+  }
+}
+const shot = params.get('shot');
+if (shot) shotSetup(shot); else newGame();
+</script>
+</body>
+</html>
